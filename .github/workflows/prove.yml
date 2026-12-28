@@ -9,5 +9,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps webkit
-      - run: node prove/safari.js
-      - run: python3 prove/audio.py
+      - run: node prove/diag.js
