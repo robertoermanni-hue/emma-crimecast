@@ -99,6 +99,7 @@ function play(id,e){
  if(cur&&cur.e.u===e.u){au.paused?au.play():au.pause();return}
  cur={id,e};const from=S.done[e.u]?0:S.pos[e.u]||0;
  au.src=e.u+(from?'#t='+Math.floor(from):'');au.playbackRate=au.defaultPlaybackRate=S.speed;
+ au.onloadedmetadata=()=>{if(from&&au.currentTime<from-3)au.currentTime=from};
  au.play().catch(()=>{});
  S.last={id,u:e.u,t:e.t};save();
  $('pl').style.display='block';$('tit').textContent=e.t;
@@ -141,7 +142,7 @@ document.addEventListener('click',async ev=>{
 $('q').oninput=render;
 fetch('data/index.json',{cache:'no-cache'}).then(r=>r.json()).then(async x=>{shows=x.shows;render();
  // prepara l'ultima puntata, così il tasto ▶ parte al primo tocco
- if(S.last&&show(S.last.id))load(S.last.id).catch(()=>{})}).catch(()=>$('view').textContent='Non riesco a caricare i podcast. Controlla la connessione e riapri.');
+ [S.last,...Object.values(S.list)].forEach(x=>{if(x&&show(x.id))load(x.id).catch(()=>{})})}).catch(()=>$('view').textContent='Non riesco a caricare i podcast. Controlla la connessione e riapri.');
 </script>
 </body>
 </html>
