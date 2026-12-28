@@ -99,7 +99,7 @@ function play(id,e){
  if(cur&&cur.e.u===e.u){au.paused?au.play():au.pause();return}
  cur={id,e};const from=S.done[e.u]?0:S.pos[e.u]||0;
  au.src=e.u;au.playbackRate=au.defaultPlaybackRate=S.speed;
- au.onloadedmetadata=()=>{if(from)au.currentTime=from};
+ want=from;wantT=Date.now();
  au.play().catch(()=>{});
  S.last={id,u:e.u,t:e.t};save();
  $('pl').style.display='block';$('tit').textContent=e.t;
@@ -107,18 +107,21 @@ function play(id,e){
  render();
 }
 function step(n){if(!cur)return;const l=eps[cur.id],i=l.findIndex(x=>x.u===cur.e.u);if(l[i+n])play(cur.id,l[i+n])}
-const jump=s=>{au.currentTime=Math.max(0,au.currentTime+s)};
-let tick=0;
-au.ontimeupdate=()=>{if(!cur)return;const d=au.duration||cur.e.s||0,t=au.currentTime;
+const jump=s=>{want=0;au.currentTime=Math.max(0,au.currentTime+s)};
+let tick=0,want=0,wantT=0;
+// riporta al punto salvato finché il lettore non ci arriva davvero
+function resume(){if(!want)return false;if(au.currentTime>=want-3||Date.now()-wantT>30000){want=0;return false}if(au.readyState>0&&!au.seeking)au.currentTime=want;return true}
+au.onloadedmetadata=au.oncanplay=au.onplaying=resume;
+au.ontimeupdate=()=>{if(!cur||resume())return;const d=au.duration||cur.e.s||0,t=au.currentTime;
  $('cur').textContent=fmt(t);$('dur').textContent=d?fmt(d):'';if(d&&!seeking)$('seek').value=t/d*1000;
  if(t>5&&Date.now()-tick>4000){tick=Date.now();S.pos[cur.e.u]=t;save()}};
 au.onplay=()=>$('pp').textContent='❚❚';
-au.onpause=()=>{$('pp').textContent='▶';if(cur&&au.currentTime>5&&!au.ended){S.pos[cur.e.u]=au.currentTime;save()}};
+au.onpause=()=>{$('pp').textContent='▶';if(cur&&!want&&au.currentTime>5&&!au.ended){S.pos[cur.e.u]=au.currentTime;save()}};
 au.onended=()=>{const k=cur.e.u;S.done[k]=1;delete S.pos[k];delete S.list[k];save();step(1);render()};
 au.onerror=()=>{if(cur)$('tit').textContent='Non riesco ad aprire questa puntata. Prova la successiva.'};
 let seeking=false;
 $('seek').oninput=()=>seeking=true;
-$('seek').onchange=()=>{if(au.duration)au.currentTime=$('seek').value/1000*au.duration;seeking=false};
+$('seek').onchange=()=>{want=0;if(au.duration)au.currentTime=$('seek').value/1000*au.duration;seeking=false};
 $('pp').onclick=()=>au.paused?au.play():au.pause();
 $('back').onclick=()=>jump(-15);$('fwd').onclick=()=>jump(30);
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
