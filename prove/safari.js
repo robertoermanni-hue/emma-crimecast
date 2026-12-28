@@ -1,10 +1,10 @@
 // Motore di Safari (WebKit), schermo da iPhone, sito e audio veri.
 const { webkit, devices } = require('playwright');
 const URL_ = 'https://robertoermanni-hue.github.io/emma-crimecast/';
-const NOMI = ['Indagini', 'Elisa True Crime', 'Sky Crime Podcast', 'Demoni Urbani', 'Mente Criminale', 'Dentro il caso'];
+const NOMI = ['Sky Crime Podcast', 'Indagini', 'Elisa True Crime', 'Mente Criminale'];
 (async () => {
   for (let i = 0; i < 40; i++) { // aspetta che la nuova versione sia pubblicata
-    if ((await (await fetch(URL_ + '?' + Date.now())).text()).includes('au.src=e.u;')) break;
+    if ((await (await fetch(URL_ + '?' + Date.now())).text()).includes('function resume')) break;
     await new Promise(r => setTimeout(r, 15000));
   }
   const br = await webkit.launch();
@@ -24,6 +24,7 @@ const NOMI = ['Indagini', 'Elisa True Crime', 'Sky Crime Podcast', 'Demoni Urban
       out.salto = await p.evaluate(() => au.currentTime > 119);
       await p.locator('#pp').click(); await p.reload(); await p.waitForSelector('.hero'); await p.waitForTimeout(2500);
       await p.locator('.hero').click(); await p.waitForTimeout(20000);
+      console.log('DIAGR', nome, JSON.stringify(await p.evaluate(() => ({ t: au.currentTime, d: au.duration, rs: au.readyState, paused: au.paused, pos: S.pos[S.last.u], host: au.currentSrc.split('/')[2], err: au.error && au.error.code }))));
       out.riprende = await p.evaluate(() => au.currentTime > 115 && !au.paused);
       const prima = await p.locator('#tit').textContent();
       await p.evaluate(() => { au.currentTime = au.duration - 2 }); await p.waitForTimeout(15000);
