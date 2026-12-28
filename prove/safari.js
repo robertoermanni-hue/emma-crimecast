@@ -4,7 +4,7 @@ const URL_ = 'https://robertoermanni-hue.github.io/emma-crimecast/';
 const NOMI = ['Indagini', 'Elisa True Crime', 'Sky Crime Podcast', 'Demoni Urbani', 'Mente Criminale', 'Dentro il caso'];
 (async () => {
   for (let i = 0; i < 40; i++) { // aspetta che la nuova versione sia pubblicata
-    if ((await (await fetch(URL_ + '?' + Date.now())).text()).includes('onloadedmetadata')) break;
+    if ((await (await fetch(URL_ + '?' + Date.now())).text()).includes('au.src=e.u;')) break;
     await new Promise(r => setTimeout(r, 15000));
   }
   const br = await webkit.launch();
@@ -23,8 +23,8 @@ const NOMI = ['Indagini', 'Elisa True Crime', 'Sky Crime Podcast', 'Demoni Urban
       await p.evaluate(() => { au.currentTime = 120 }); await p.waitForTimeout(8000);
       out.salto = await p.evaluate(() => au.currentTime > 119);
       await p.locator('#pp').click(); await p.reload(); await p.waitForSelector('.hero'); await p.waitForTimeout(2500);
-      await p.locator('.hero').click(); await p.waitForTimeout(9000);
-      out.riprende = await p.evaluate(() => au.currentTime > 115);
+      await p.locator('.hero').click(); await p.waitForTimeout(20000);
+      out.riprende = await p.evaluate(() => au.currentTime > 115 && !au.paused);
       const prima = await p.locator('#tit').textContent();
       await p.evaluate(() => { au.currentTime = au.duration - 2 }); await p.waitForTimeout(15000);
       out.successiva = (await p.locator('#tit').textContent()) !== prima && await playing();
