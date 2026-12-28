@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#140C0E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Emma Crime">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Emma Crimecast</title>
+<style>
+:root{--bg:#140C0E;--card:#2B1519;--a:#B4233C;--b:#E8A87C;--t:#FBF1EC}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t);font:16px/1.35 -apple-system,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 190px}
+main,header{max-width:640px;margin:0 auto;padding:0 16px}
+h1{font-size:26px;margin:18px 0 12px}h1 span{color:#E0495F}
+h2{font-size:14px;color:var(--b);margin:22px 0 8px}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+nav{display:flex;gap:8px;overflow-x:auto}
+nav button,.chip{background:var(--card);border-radius:20px;padding:9px 14px;white-space:nowrap}
+nav button.on{background:var(--a)}
+input{width:100%;background:var(--card);border:0;border-radius:12px;padding:12px;margin-top:12px;font-size:16px}
+.row{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:14px;padding:10px;margin-bottom:8px}
+.row .go{flex:1;display:flex;gap:12px;align-items:center;text-align:left;padding:0;min-width:0}
+.row img{width:58px;height:58px;border-radius:10px;background:#000;flex:none}
+.row small{display:block;opacity:.7;font-size:13px}
+.row .ic{font-size:26px;color:var(--b);width:38px;height:44px;flex:none;padding:0}
+.done .go{opacity:.45}.now{outline:2px solid var(--b)}
+.hero{background:linear-gradient(135deg,var(--a),#8d4a3c);border-radius:18px;padding:16px;margin-top:16px;width:100%;text-align:left;display:block}
+.hero b{display:block;font-size:18px;margin:6px 0}
+#pl{position:fixed;left:0;right:0;bottom:0;background:#3a1b22;border-top:2px solid var(--a);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:none}
+#pl>div{max-width:640px;margin:0 auto}
+#tit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+#seek{width:100%;margin:8px 0 2px;accent-color:var(--b)}
+.tm{display:flex;justify-content:space-between;font-size:12px;opacity:.75}
+.ctr{display:flex;justify-content:center;align-items:center;gap:18px}
+.ctr button{min-width:44px;min-height:44px}
+#pp{background:var(--b);color:#140C0E;border-radius:50%;width:58px;height:58px;font-size:22px}
+</style>
+</head>
+<body>
+<header>
+<h1>Emma <span>Crimecast</span></h1>
+<nav id="nav"></nav>
+<input id="q" type="search" placeholder="Cerca un podcast, un autore, una puntata">
+</header>
+<main id="view">Carico i podcast…</main>
+<div id="pl"><div>
+<div id="tit"></div>
+<input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posizione">
+<div class="tm"><span id="cur">0:00</span><span id="dur"></span></div>
+<div class="ctr"><button id="prev" aria-label="Puntata precedente">⏮</button><button id="back">−15</button><button id="pp" aria-label="Ascolta o pausa">▶</button><button id="fwd">+30</button><button id="next" aria-label="Puntata successiva">⏭</button><button id="spd">1×</button></div>
+</div></div>
+<audio id="au" preload="metadata"></audio>
+<script>
+const $=id=>document.getElementById(id), au=$('au');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S={stars:{},list:{},pos:{},done:{},last:null,speed:1,old:{}};
+try{S=Object.assign(S,JSON.parse(localStorage.getItem('crimecast'))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem('crimecast',JSON.stringify(S))}catch(e){}};
+let shows=[],eps={},tab='home',open=null,limit=60,cur=null;
+const fmt=s=>{s=Math.floor(s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
+const day=d=>d?new Date(d+'Z').toLocaleDateString('it-IT',{day:'numeric',month:'short',year:'numeric'}):'';
+async function load(id){if(!eps[id]){const r=await fetch('data/'+id+'.json',{cache:'no-cache'});if(!r.ok)throw new Error(r.status);eps[id]=await r.json()}return eps[id]}
+const show=id=>shows.find(s=>s.id==id);
+
+function showRow(s){return `<div class="row"><button class="go" data-open="${s.id}"><img loading="lazy" src="${esc(s.img)}" alt=""><span><b>${esc(s.nome)}</b><small>${esc(s.autore)} · ${s.n} puntate · ${day(s.ultima)}</small></span></button><button class="ic" data-star="${s.id}" aria-label="Preferito">${S.stars[s.id]?'★':'☆'}</button></div>`}
+function epRow(id,e,withShow){const k=e.u,p=S.pos[k];return `<div class="row${S.done[k]?' done':''}${cur&&cur.e.u===k?' now':''}"><button class="go" data-play="${id}" data-u="${esc(k)}"><span><b>${esc(e.t)}</b><small>${withShow?esc(show(id).nome)+' · ':''}${day(e.d)}${e.s?' · '+Math.round(e.s/60)+' min':''}${S.done[k]?' · ✓ ascoltata':p?' · sei a '+fmt(p):''}</small></span></button><button class="ic" data-add="${id}" data-u="${esc(k)}" aria-label="Da ascoltare">${S.list[k]?'✓':'+'}</button></div>`}
+
+function render(){
+ $('nav').innerHTML=[['home','Per te'],['all','Podcast'],['auth','Per autore'],['list','Da ascoltare']].map(([k,n])=>`<button data-tab="${k}" class="${tab===k&&!open?'on':''}">${n}</button>`).join('');
+ const q=$('q').value.trim().toLowerCase();let h='';
+ const match=x=>x.toLowerCase().includes(q);
+ if(open){const s=show(open),old=!!S.old[open];let l=eps[open]||[];if(!old)l=l.slice().reverse();if(q)l=l.filter(e=>match(e.t));
+  h=`<h2>${esc(s.nome)} · ${esc(s.autore)}</h2><button class="chip" data-tab="${tab}">‹ Indietro</button> <button class="chip" data-order="1">${old?'Dalla prima':'Dalla più recente'} ⇅</button> <button class="chip" data-star="${s.id}">${S.stars[s.id]?'★ Preferito':'☆ Preferito'}</button><p></p>`
+   +l.slice(0,limit).map(e=>epRow(open,e)).join('')+(l.length>limit?'<button class="chip" data-more="1">Mostra altre puntate</button>':'');
+ }else if(q){h=shows.filter(s=>match(s.nome+' '+s.autore)).map(showRow).join('');
+  for(const id in eps)h+=eps[id].filter(e=>match(e.t)).slice(-10).reverse().map(e=>epRow(id,e,true)).join('');
+  h=h||'<p>Nessun risultato. Le puntate compaiono nella ricerca dopo che hai aperto il loro podcast.</p>';
+ }else if(tab==='home'){const l=S.last;
+  if(l&&show(l.id))h+=`<button class="hero" data-play="${l.id}" data-u="${esc(l.u)}">Continua ad ascoltare<b>${esc(l.t)}</b>▶ ${esc(show(l.id).nome)}${S.pos[l.u]?' · da '+fmt(S.pos[l.u]):''}</button>`;
+  const fav=shows.filter(s=>S.stars[s.id]);
+  h+=fav.length?'<h2>★ I tuoi preferiti</h2>'+fav.map(showRow).join(''):'<h2>Tocca ☆ accanto a un podcast per tenerlo qui</h2>';
+  h+='<h2>Usciti da poco</h2>'+shows.slice().sort((a,b)=>b.ultima.localeCompare(a.ultima)).slice(0,10).map(showRow).join('');
+ }else if(tab==='all'){h='<h2>'+shows.length+' podcast, dai più seguiti</h2>'+shows.map(showRow).join('');
+ }else if(tab==='auth'){const g={};shows.forEach(s=>(g[s.autore]=g[s.autore]||[]).push(s));
+  h=Object.keys(g).sort((a,b)=>a.localeCompare(b,'it')).map(a=>`<h2>${esc(a)}</h2>`+g[a].map(showRow).join('')).join('');
+ }else{const l=Object.values(S.list).filter(x=>show(x.id));
+  h=l.length?'<h2>Da ascoltare</h2>'+l.map(x=>epRow(x.id,x.e,true)).join(''):'<p>Tocca + accanto a una puntata e la ritrovi qui.</p>';}
+ $('view').innerHTML=h;
+}
+
+// riproduzione: un solo elemento audio, così iPhone lascia proseguire anche a schermo bloccato
+function play(id,e){
+ if(cur&&cur.e.u===e.u){au.paused?au.play():au.pause();return}
+ cur={id,e};const from=S.done[e.u]?0:S.pos[e.u]||0;
+ au.src=e.u+(from?'#t='+Math.floor(from):'');au.playbackRate=au.defaultPlaybackRate=S.speed;
+ au.play().catch(()=>{});
+ S.last={id,u:e.u,t:e.t};save();
+ $('pl').style.display='block';$('tit').textContent=e.t;
+ if('mediaSession'in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:e.t,artist:show(id).nome,artwork:[{src:show(id).img,sizes:'600x600'}]})}
+ render();
+}
+function step(n){if(!cur)return;const l=eps[cur.id],i=l.findIndex(x=>x.u===cur.e.u);if(l[i+n])play(cur.id,l[i+n])}
+const jump=s=>{au.currentTime=Math.max(0,au.currentTime+s)};
+let tick=0;
+au.ontimeupdate=()=>{if(!cur)return;const d=au.duration||cur.e.s||0,t=au.currentTime;
+ $('cur').textContent=fmt(t);$('dur').textContent=d?fmt(d):'';if(d&&!seeking)$('seek').value=t/d*1000;
+ if(t>5&&Date.now()-tick>4000){tick=Date.now();S.pos[cur.e.u]=t;save()}};
+au.onplay=()=>$('pp').textContent='❚❚';
+au.onpause=()=>{$('pp').textContent='▶';if(cur&&au.currentTime>5&&!au.ended){S.pos[cur.e.u]=au.currentTime;save()}};
+au.onended=()=>{const k=cur.e.u;S.done[k]=1;delete S.pos[k];delete S.list[k];save();step(1);render()};
+au.onerror=()=>{if(cur)$('tit').textContent='Non riesco ad aprire questa puntata. Prova la successiva.'};
+let seeking=false;
+$('seek').oninput=()=>seeking=true;
+$('seek').onchange=()=>{if(au.duration)au.currentTime=$('seek').value/1000*au.duration;seeking=false};
+$('pp').onclick=()=>au.paused?au.play():au.pause();
+$('back').onclick=()=>jump(-15);$('fwd').onclick=()=>jump(30);
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('spd').onclick=()=>{S.speed={1:1.25,1.25:1.5,1.5:1}[S.speed]||1;au.playbackRate=au.defaultPlaybackRate=S.speed;$('spd').textContent=S.speed+'×';save()};
+$('spd').textContent=S.speed+'×';
+if('audioSession'in navigator)navigator.audioSession.type='playback';
+if('mediaSession'in navigator){const h=(a,f)=>{try{navigator.mediaSession.setActionHandler(a,f)}catch(e){}};
+ h('play',()=>au.play());h('pause',()=>au.pause());h('seekbackward',()=>jump(-15));h('seekforward',()=>jump(30));}
+
+document.addEventListener('click',async ev=>{
+ const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.tab){tab=d.tab;open=null;$('q').value='';render();scrollTo(0,0)}
+ else if(d.open){try{await load(d.open)}catch(e){alert('Non riesco a caricare le puntate. Controlla la connessione.');return}open=d.open;limit=60;$('q').value='';render();scrollTo(0,0)}
+ else if(d.star){S.stars[d.star]?delete S.stars[d.star]:S.stars[d.star]=1;save();render()}
+ else if(d.order){S.old[open]=!S.old[open];save();render()}
+ else if(d.more){limit+=100;render()}
+ else if(d.play){const ready=eps[d.play];const l=ready||await load(d.play);const e=l.find(x=>x.u===d.u);
+  if(e){play(d.play,e)}else alert('Questa puntata non è più disponibile.')}
+ else if(d.add){const l=await load(d.add);const e=l.find(x=>x.u===d.u);if(S.list[d.u])delete S.list[d.u];else if(e)S.list[d.u]={id:d.add,e};save();render()}
+});
+$('q').oninput=render;
+fetch('data/index.json',{cache:'no-cache'}).then(r=>r.json()).then(async x=>{shows=x.shows;render();
+ // prepara l'ultima puntata, così il tasto ▶ parte al primo tocco
+ if(S.last&&show(S.last.id))load(S.last.id).catch(()=>{})}).catch(()=>$('view').textContent='Non riesco a caricare i podcast. Controlla la connessione e riapri.');
+</script>
+</body>
+</html>
