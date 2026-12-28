@@ -1,10 +1,10 @@
 // Motore di Safari (WebKit), schermo da iPhone, sito e audio veri.
 const { webkit, devices } = require('playwright');
 const URL_ = 'https://robertoermanni-hue.github.io/emma-crimecast/';
-const NOMI = ['Sky Crime Podcast', 'Indagini', 'Elisa True Crime', 'Mente Criminale'];
+const NOMI = ['Sky Crime Podcast', 'Elisa True Crime', 'Indagini', 'Demoni Urbani', 'Mente Criminale', 'Dentro il caso'];
 (async () => {
   for (let i = 0; i < 40; i++) { // aspetta che la nuova versione sia pubblicata
-    if ((await (await fetch(URL_ + '?' + Date.now())).text()).includes('function resume')) break;
+    if ((await (await fetch(URL_ + '?' + Date.now())).text()).includes('tryT')) break;
     await new Promise(r => setTimeout(r, 15000));
   }
   const br = await webkit.launch();
