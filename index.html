@@ -98,8 +98,8 @@ function render(){
 function play(id,e){
  if(cur&&cur.e.u===e.u){au.paused?au.play():au.pause();return}
  cur={id,e};const from=S.done[e.u]?0:S.pos[e.u]||0;
- au.src=e.u+(from?'#t='+Math.floor(from):'');au.playbackRate=au.defaultPlaybackRate=S.speed;
- au.onloadedmetadata=()=>{if(from&&au.currentTime<from-3)au.currentTime=from};
+ au.src=e.u;au.playbackRate=au.defaultPlaybackRate=S.speed;
+ au.onloadedmetadata=()=>{if(from)au.currentTime=from};
  au.play().catch(()=>{});
  S.last={id,u:e.u,t:e.t};save();
  $('pl').style.display='block';$('tit').textContent=e.t;
